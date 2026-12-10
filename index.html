@@ -47,8 +47,8 @@
 
   dialog { color: var(--text); text-align: center; }
   #detail { width: min(92vw, 480px); padding: 16px; border: 0; border-radius: 16px; background: var(--tepla); }
-  #detail::backdrop { background: #000a; animation: fade .4s; }
-  #detail.closing::backdrop { background: transparent; transition: background .35s; }
+  #detail::backdrop { background: #000a; animation: fade .5s ease-out; }
+  #detail.closing::backdrop { background: transparent; transition: background .42s; }
   @keyframes fade { from { opacity: 0; } }
   #detail img { max-width: 100%; max-height: 52vh; border-radius: 10px; }
   #detail .btn { margin: 4px; }
@@ -57,8 +57,9 @@
   #profile { width: 100%; max-width: 100%; height: 100%; height: 100dvh; max-height: 100%; margin: 0; padding: 0 20px; border: 0; background: var(--tepla); overflow-y: auto; }
   #profile[open] { display: flex; flex-direction: column; }
   #profile > * { width: 100%; max-width: 420px; margin-left: auto; margin-right: auto; }
-  #profile > .x { width: 44px; margin: 0; }
-  #profile h2 { margin-top: calc(60px + env(safe-area-inset-top)); font-size: 1.8rem; }
+  #profile > .top { display: flex; flex: none; align-items: center; justify-content: space-between; padding: calc(14px + env(safe-area-inset-top)) 0 14px; max-width: 532px; }
+  .top h2 { margin-left: -6px; font-size: clamp(1.3rem, 6.6vw, 2rem); text-align: left; }
+  .top .x { position: static; margin-right: -6px; }
   #avatar { display: grid; place-items: center; width: 130px !important; height: 130px; flex: none; margin-top: 8px; padding: 0; overflow: hidden; border: 2px dashed var(--text); border-radius: 50%; background: var(--bila); color: var(--text); font-weight: 600; }
   #avatar img { width: 100%; height: 100%; object-fit: cover; }
   label { display: block; margin-top: 18px; text-align: left; font-weight: 600; }
@@ -67,6 +68,7 @@
   #privacy { margin-top: auto; padding: 32px 0 calc(24px + env(safe-area-inset-bottom)); }
   #privacy h3 { margin: 0 0 4px; font-size: 1rem; }
   #privacy p { margin: 0 0 16px; }
+  #reset { display: block; margin: 0 auto; }
 
   #crop { width: min(92vw, 380px); padding: 16px; border: 0; border-radius: 16px; background: var(--tepla); }
   #crop::backdrop { background: #000c; }
@@ -127,8 +129,10 @@
 </dialog>
 
 <dialog id="profile">
-  <button class="x" id="profile-x" type="button" aria-label="Zavřít">✕</button>
-  <h2>Profil</h2>
+  <div class="top">
+    <h2>Profil</h2>
+    <button class="x" id="profile-x" type="button" aria-label="Zavřít">✕</button>
+  </div>
   <p id="intro">Jméno a fotka se objeví na závěrečném výtisku jako důkaz, že všechno v bingu máš ty.</p>
   <button id="avatar" type="button"></button>
   <label>Jméno<input id="name" type="text" autocomplete="name" maxlength="40"></label>
@@ -336,7 +340,39 @@ function closeTo(dialog, from) {
   const anim = dialog.animate(end, { duration: 340, easing: 'ease-in-out', fill: 'forwards' });
   anim.onfinish = () => { dialog.close(); dialog.classList.remove('closing'); anim.cancel(); };
 }
-const closeDetail = () => closeTo($('detail'), $('card').children[active]);
+// fotka vyroste přímo z políčka a zase se do něj vrátí
+const PRUZNE = 'cubic-bezier(.32, .72, 0, 1)';
+function morph(cell) {
+  const d = $('detail').getBoundingClientRect();
+  const img = $('detail-img').getBoundingClientRect();
+  const c = cell.getBoundingClientRect();
+  const k = Math.max(c.width / img.width, c.height / img.height);
+  const cx = img.left - d.left + img.width / 2;
+  const cy = img.top - d.top + img.height / 2;
+  const w = c.width / k, h = c.height / k;
+  return [
+    {
+      transformOrigin: '0 0',
+      transform: `translate(${c.left + c.width / 2 - d.left - k * cx}px, ${c.top + c.height / 2 - d.top - k * cy}px) scale(${k})`,
+      clipPath: `inset(${cy - h / 2}px ${d.width - cx - w / 2}px ${d.height - cy - h / 2}px ${cx - w / 2}px round ${12 / k}px)`
+    },
+    { transformOrigin: '0 0', transform: 'translate(0px, 0px) scale(1)', clipPath: 'inset(0px 0px 0px 0px round 16px)' }
+  ];
+}
+function closeDetail() {
+  const d = $('detail');
+  if (!d.open || d.classList.contains('closing')) return;
+  if (klid.matches) return d.close();
+  d.classList.add('closing');
+  const anim = d.animate(morph($('card').children[active]).reverse(), { duration: 420, easing: PRUZNE, fill: 'forwards' });
+  anim.onfinish = () => {
+    showCells();
+    d.close();
+    d.classList.remove('closing');
+    anim.cancel();
+  };
+}
+const showCells = () => [...$('card').children].forEach(c => c.style.visibility = '');
 const closeProfile = () => closeTo($('profile'), $('me'));
 const openProfile = () => openFrom($('profile'), $('me'));
 
@@ -344,7 +380,12 @@ async function openDetail(i) {
   $('detail-text').textContent = state.cells[i];
   $('detail-img').src = state.photos[i];
   await $('detail-img').decode().catch(() => {});
-  if (!$('detail').open) openFrom($('detail'), $('card').children[i]);
+  if ($('detail').open) return;
+  const cell = $('card').children[i];
+  $('detail').showModal();
+  if (klid.matches) return;
+  $('detail').animate(morph(cell), { duration: 520, easing: PRUZNE });
+  cell.style.visibility = 'hidden';
 }
 
 function setPhoto(i, photo) {
@@ -500,6 +541,7 @@ $('download').onclick = () => {
 $('change').onclick = () => { $('detail').close(); $('file').click(); };
 $('remove').onclick = () => { $('detail').close(); setPhoto(active, null); };
 $('x').onclick = closeDetail;
+$('detail').addEventListener('close', showCells);
 // klávesa Esc nebo tlačítko zpět
 $('detail').addEventListener('cancel', e => { e.preventDefault(); closeDetail(); });
 $('profile').addEventListener('cancel', e => { e.preventDefault(); closeProfile(); });
