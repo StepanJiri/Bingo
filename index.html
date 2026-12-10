@@ -15,7 +15,11 @@
   body { margin: 0 auto; max-width: 560px; padding: 24px 12px; background: var(--bordo); color: var(--kremova); font: 16px/1.3 system-ui, sans-serif; text-align: center; }
   h1 { margin: 0; text-align: left; white-space: nowrap; font: 700 clamp(1.4rem, 7.2vw, 2.2rem)/1.2 'Ples', Georgia, serif; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
-  #restart { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; padding: 0; border: 0; background: transparent; color: var(--kremova); cursor: pointer; }
+  #restart { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--kremova); color: var(--bordo); box-shadow: 0 3px 0 #0006; cursor: pointer; }
+  #restart:active { transform: translateY(2px); box-shadow: 0 1px 0 #0006; }
+  .cell.done.plain { background: #e9cdd0; align-items: center; }
+  .cell.done.plain span { background: none; color: var(--bordo); padding: 6px; font-size: 1em; }
+  .cell.plain::before, .cell.plain::after { background: var(--bordo) !important; opacity: .45 !important; }
   #x { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; background: transparent; color: var(--bordo); font-size: 1.8rem; line-height: 1; cursor: pointer; }
   #detail-text { margin: 32px 0 12px; font-weight: 600; }
   #card { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -49,7 +53,7 @@
 <main id="game" hidden>
   <div id="card"></div>
   <p id="bingo" role="status" hidden>BINGO!</p>
-  <p id="hint">Ťukni na políčko a přidej fotku jako důkaz.</p>
+  <p id="hint">Ťukni na políčko a přeškrtni ho, ideálně s fotkou jako důkazem.</p>
 </main>
 <input id="file" type="file" accept="image/*" hidden>
 <dialog id="detail">
@@ -57,7 +61,8 @@
   <p id="detail-text"></p>
   <img id="detail-img" alt="Fotka jako důkaz">
   <div>
-    <button class="btn" id="change" type="button">Vyměnit fotku</button>
+    <button class="btn" id="change" type="button">Vybrat fotku</button>
+    <button class="btn" id="anyway" type="button">Přeškrtnout bez fotky</button>
     <button class="btn" id="remove" type="button">Smazat</button>
   </div>
 </dialog>
@@ -82,6 +87,7 @@ Někdo brečí dojetím
 Někomu se rozváže kravata`.split('\n');
 
 const KLIC = 'gdmt-ples-2027-v2';
+const KRIZEK = 'x';   // přeškrtnuto bez fotky
 const RADY = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 const $ = id => document.getElementById(id);
 let state = null;
@@ -116,9 +122,11 @@ function render() {
     const span = document.createElement('span');
     const photo = state.photos[i];
     b.type = 'button';
-    b.className = 'cell' + (photo ? ' done' : '') + (winning.has(i) ? ' win' : '');
+    b.className = 'cell' + (photo ? ' done' : '') + (photo === KRIZEK ? ' plain' : '') + (winning.has(i) ? ' win' : '');
     span.textContent = text;
-    if (photo) {
+    if (photo === KRIZEK) {
+      b.setAttribute('aria-label', 'Přeškrtnuto: ' + text);
+    } else if (photo) {
       const img = new Image();
       img.src = photo;
       img.alt = 'Splněno:';
@@ -127,15 +135,25 @@ function render() {
     b.append(span);
     b.onclick = () => {
       active = i;
-      if (!state.photos[i]) return $('file').click();
-      $('detail-text').textContent = state.cells[i];
-      $('detail-img').src = state.photos[i];
-      $('detail').showModal();
+      openDetail(i);
     };
     return b;
   }));
   $('bingo').hidden = winning.size === 0;
   $('hint').hidden = winning.size > 0;
+}
+
+function openDetail(i) {
+  const value = state.photos[i];
+  const hasPhoto = value && value !== KRIZEK;
+  $('detail-text').textContent = state.cells[i];
+  $('detail-img').hidden = !hasPhoto;
+  if (hasPhoto) $('detail-img').src = value;
+  $('change').textContent = hasPhoto ? 'Vyměnit fotku' : value ? 'Přidat fotku' : 'Vybrat fotku';
+  $('anyway').hidden = Boolean(value);
+  $('remove').hidden = !value;
+  $('remove').textContent = hasPhoto ? 'Smazat' : 'Zrušit křížek';
+  $('detail').showModal();
 }
 
 function setPhoto(i, photo) {
@@ -170,6 +188,7 @@ $('file').onchange = () => {
 };
 
 $('change').onclick = () => { $('detail').close(); $('file').click(); };
+$('anyway').onclick = () => { $('detail').close(); setPhoto(active, KRIZEK); };
 $('remove').onclick = () => { $('detail').close(); setPhoto(active, null); };
 $('x').onclick = () => $('detail').close();
 // ťuknutí mimo okno ho zavře
