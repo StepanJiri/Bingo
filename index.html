@@ -1,69 +1,53 @@
 <!doctype html>
-<html lang="en">
+<html lang="cs">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bingo Generator</title>
+<title>GDMT ples 2. 4. 2027</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px 16px; }
-  canvas { width: 100%; height: auto; border-radius: 8px; box-shadow: 0 2px 16px #0003; }
+  :root { --bordo: #6d071a; --kremova: #fff8f0; color-scheme: dark; }
+  body { background: var(--bordo); color: var(--kremova); font: 16px/1.5 system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px 16px; text-align: center; }
+  h1 { font-size: 1.7rem; }
+  canvas { width: 100%; height: auto; border-radius: 8px; box-shadow: 0 4px 24px #0006; }
   .row { display: flex; gap: 8px; margin: 16px 0; }
-  button { flex: 1; font: inherit; font-weight: 600; padding: 12px; cursor: pointer; }
-  textarea { width: 100%; box-sizing: border-box; height: 240px; font: inherit; padding: 8px; }
-  #msg { color: #d33; }
+  button { flex: 1; font: inherit; font-weight: 600; padding: 12px; cursor: pointer; border: 2px solid var(--kremova); border-radius: 8px; background: var(--kremova); color: var(--bordo); }
+  a { color: var(--kremova); }
 </style>
 </head>
 <body>
-<h1>Bingo Generator</h1>
+<h1>GDMT ples 2. 4. 2027</h1>
 <canvas id="card" width="1000" height="1000"></canvas>
 <div class="row">
-  <button id="new">New card</button>
-  <button id="save">Download PNG</button>
+  <button id="new">Nová karta</button>
+  <button id="save">Stáhnout PNG</button>
 </div>
-<p id="msg" role="status"></p>
-<details>
-  <summary>Edit sentences (one per line)</summary>
-  <textarea id="list"></textarea>
-</details>
+<p><a id="offline" href="index.html" download="gdmt-ples-bingo.html">Stáhnout generátor (HTML soubor)</a></p>
 
 <script>
-// Change the default sentences here, one per line.
-const DEFAULTS = `Someone is late
-"Can you hear me?"
-Phone rings out loud
-Someone yawns
-"I forgot my homework"
-Wi-Fi stops working
-Someone asks about the deadline
-"Just five more minutes"
-Someone drops something
-The projector does not work
-"Is this graded?"
-Someone is eating
-"I have a question"
-A file was not saved`;
+// Věty na kartě, jedna na řádek (alespoň 9).
+const VETY = `Někdo přijde pozdě
+Někdo rozlije pití
+Někdo někomu šlápne na nohu
+Někdo si zuje boty
+Učitel jde tančit
+„Uděláme si fotku?“
+„Já netančím“
+„Kdo vyhrál tombolu?“
+„Kde je šatna?“
+Hraje ploužák
+DJ pustí starý hit
+Vypadne mikrofon
+Fronta na záchod
+Dvoje stejné šaty
+Někdo brečí dojetím
+Někomu se rozváže kravata`.split('\n');
 
 const canvas = document.getElementById('card');
 const ctx = canvas.getContext('2d');
-const list = document.getElementById('list');
-const msg = document.getElementById('msg');
-const saveBtn = document.getElementById('save');
 let picked = [];
 
-let stored = null;
-try { stored = localStorage.getItem('bingo-list'); } catch (e) {}
-list.value = stored ?? DEFAULTS;
-
 function generate() {
-  const items = [...new Set(list.value.split('\n').map(s => s.trim()).filter(Boolean))];
-  if (items.length < 9) {
-    msg.textContent = `Add at least 9 different sentences (you have ${items.length}).`;
-    saveBtn.disabled = true;
-    return;
-  }
-  msg.textContent = '';
-  saveBtn.disabled = false;
+  const items = [...VETY];
   for (let i = items.length - 1; i > 0; i--) {   // Fisher-Yates shuffle
     const j = Math.floor(Math.random() * (i + 1));
     [items[i], items[j]] = [items[j], items[i]];
@@ -75,7 +59,7 @@ function generate() {
 function wrap(text, max) {
   const lines = [];
   let line = '';
-  for (const word of text.split(/\s+/)) {
+  for (const word of text.replace(/(^| )([aikosuvz]) /gi, '$1$2\u00a0').split(' ')) {
     const test = line ? line + ' ' + word : word;
     if (ctx.measureText(test).width <= max) { line = test; continue; }
     if (line) lines.push(line);
@@ -91,10 +75,10 @@ function wrap(text, max) {
 
 function draw() {
   const size = 1000, cell = size / 3, box = cell - 40;
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = '#fff8f0';
   ctx.fillRect(0, 0, size, size);
 
-  ctx.fillStyle = '#111';
+  ctx.fillStyle = '#6d071a';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   picked.forEach((text, i) => {
@@ -114,7 +98,7 @@ function draw() {
     ctx.restore();
   });
 
-  ctx.strokeStyle = '#111';
+  ctx.strokeStyle = '#6d071a';
   ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, size - 6, size - 6);
   ctx.beginPath();
@@ -126,18 +110,15 @@ function draw() {
 }
 
 document.getElementById('new').onclick = generate;
-saveBtn.onclick = () => canvas.toBlob(blob => {
+document.getElementById('save').onclick = () => canvas.toBlob(blob => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'bingo.png';
+  a.download = 'gdmt-ples-bingo.png';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }, 'image/png');
-list.oninput = () => {
-  try { localStorage.setItem('bingo-list', list.value); } catch (e) {}
-  generate();
-};
 
+if (location.protocol === 'file:') document.getElementById('offline').hidden = true;
 generate();
 </script>
 </body>
